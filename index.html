@@ -796,45 +796,63 @@ function renderMethod(){
 
 /* ===================== CSV ===================== */
 function processCsvRows(rows){
+  if (!Array.isArray(rows)) {
+    throw new Error('PapaParse вернул не массив строк');
+  }
   const stats = {};
   const catTotals = {};
   Object.values(CODE_MAP).forEach(ru => { catTotals[ru] = { total: 0, pos: 0, neg: 0 }; });
   let validRows = 0;
+  let unknownCats = new Set();
+
   rows.forEach(r => {
-    const game = (r.game || '').trim();
+    if (!r) return;
+    const game = String(r.game || '').trim();
     if (!game) return;
     validRows++;
     if (!stats[game]) stats[game] = {};
-    const split = (s) => (s || '').split(';').map(x => x.trim()).filter(Boolean);
+    const split = (s) => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
     const cats = Array.from(new Set(split(r.categories)));
     const pos = Array.from(new Set(split(r.positive_categories)));
     const neg = Array.from(new Set(split(r.negative_categories)));
     cats.forEach(c => {
       const ru = CODE_MAP[c] || c;
+      if (!catTotals[ru]) { catTotals[ru] = { total: 0, pos: 0, neg: 0 }; unknownCats.add(ru); }
       if (!stats[game][ru]) stats[game][ru] = { total: 0, pos: 0, neg: 0 };
       stats[game][ru].total++;
       catTotals[ru].total++;
     });
     pos.forEach(c => {
       const ru = CODE_MAP[c] || c;
+      if (!catTotals[ru]) { catTotals[ru] = { total: 0, pos: 0, neg: 0 }; unknownCats.add(ru); }
       if (!stats[game][ru]) stats[game][ru] = { total: 0, pos: 0, neg: 0 };
       stats[game][ru].pos++;
       catTotals[ru].pos++;
     });
     neg.forEach(c => {
       const ru = CODE_MAP[c] || c;
+      if (!catTotals[ru]) { catTotals[ru] = { total: 0, pos: 0, neg: 0 }; unknownCats.add(ru); }
       if (!stats[game][ru]) stats[game][ru] = { total: 0, pos: 0, neg: 0 };
       stats[game][ru].neg++;
       catTotals[ru].neg++;
     });
   });
+
   csvStats = stats;
   csvSummary = {
     rows: validRows,
     games: Object.keys(stats).length,
     categories: Object.entries(catTotals).map(([name, v]) => ({ name, ...v }))
   };
-  document.getElementById('csv-status').textContent = `CSV обработан: строк ${validRows}; игр ${Object.keys(stats).length}; категорий ${Object.keys(catTotals).length}.`;
+
+  const status = document.getElementById('csv-status');
+  if (validRows === 0) {
+    status.textContent = 'CSV прочитан, но не найдено ни одной строки с колонкой game. Проверьте разделитель (запятая) и заголовки.';
+  } else {
+    status.textContent = `CSV обработан: строк ${validRows}; игр ${Object.keys(stats).length}; категорий ${Object.keys(catTotals).length}.`
+      + (unknownCats.size ? ` Неизвестные категории: ${Array.from(unknownCats).join(', ')}.` : '');
+  }
+
   document.getElementById('hm-mode-csv').disabled = false;
   const catCsvRadio = document.querySelector('input[name="cat-src"][value="csv"]');
   if (catCsvRadio) catCsvRadio.disabled = false;
@@ -911,19 +929,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const csvInput = document.getElementById('csv-file');
   csvInput.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (typeof Papa === 'undefined') {
-      document.getElementById('csv-status').textContent = 'Библиотека PapaParse не загружена. Загрузка CSV недоступна.';
-      return;
+  const file = e.target.files[0];
+  if (!file) return;
+  const status = document.getElementById('csv-status');
+  if (typeof Papa === 'undefined') {
+    status.textContent = 'Библиотека PapaParse не загружена. Загрузка CSV недоступна.';
+    return;
+  }
+  status.textContent = 'Читаю CSV...';
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    delimitersToGuess: [',', ';', '\t', '|'],
+    transformHeader: h => String(h || '').replace(/^\uFEFF/, '').trim(),
+    complete: (res) => {
+      try {
+        processCsvRows(res.data);
+      } catch (err) {
+        console.error(err);
+        status.textContent = 'Ошибка обработки CSV: ' + err.message;
+      }
+    },
+    error: (err) => {
+      status.textContent = 'Ошибка чтения CSV: ' + (err && err.message ? err.message : 'неизвестная ошибка');
     }
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (res) => processCsvRows(res.data),
-      error: (err) => { document.getElementById('csv-status').textContent = 'Ошибка чтения CSV: ' + err.message; }
-    });
   });
+});
 
   renderGames();
   renderHeatmap();
