@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дашборд НИР: характеристики игрового продукта и выбор пользователя</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a;line-height:1.45}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:18px 24px;background:#0f172a;color:#fff}
+  .brand h1{font-size:20px;margin:0 0 4px}
+  .brand p{margin:0;color:#cbd5e1;font-size:13px}
+  .actions button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:14px;cursor:pointer}
+  .actions button:hover{background:#1e40af}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 24px;background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0;z-index:5}
+  .tabs button{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer;color:#334155}
+  .tabs button.active{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+  main{padding:20px 24px 40px;max-width:1400px;margin:0 auto}
+  .tab-panel{display:none}
+  .tab-panel.active{display:block}
+  .panel-head h2{margin:0 0 4px;font-size:22px}
+  .muted{color:#64748b;font-size:13px}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+  .kpi{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px}
+  .kpi-num{display:block;font-size:26px;font-weight:700;color:#0f172a}
+  .kpi-label{display:block;font-size:12px;color:#64748b;margin-top:2px}
+  .warn-box{background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;border-radius:12px;padding:12px 14px;font-size:13px;margin:12px 0}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:12px 0}
+  .card h3{margin:0 0 10px;font-size:16px}
+  .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+  .chart-box{position:relative;height:280px}
+  .chart-box.tall{height:420px}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+  .controls input[type="search"],.controls select{padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff}
+  .table-wrap{overflow-x:auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top}
+  th{background:#f8fafc;font-weight:600;position:sticky;top:0}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:#f1f5f9}
+  .detail{margin-top:14px}
+  .detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .detail-head h3{margin:0;font-size:18px}
+  .btn-ghost{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+  .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+  .stackbar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:#e2e8f0;margin:8px 0}
+  .stackbar .seg.pos{background:#16a34a}
+  .stackbar .seg.mix{background:#f59e0b}
+  .stackbar .seg.neg{background:#dc2626}
+  .expert-list{list-style:none;padding:0;margin:8px 0;font-size:13px}
+  .expert-list li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #e2e8f0}
+  .chip-grid{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #cbd5e1;border-radius:999px;padding:6px 10px;font-size:12px;background:#fff;cursor:pointer}
+  .chip input{accent-color:#1d4ed8}
+  .layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .layer{border-radius:12px;padding:14px;border:1px solid #e2e8f0}
+  .layer h3{margin:0 0 4px;font-size:15px}
+  .layer ul{margin:8px 0 0;padding-left:18px;font-size:13px}
+  .layer-core{background:#f1f5f9;border-color:#94a3b8}
+  .layer-diff{background:#eff6ff;border-color:#93c5fd}
+  .layer-support{background:#ecfeff;border-color:#67e8f9}
+  .risk-row{display:grid;grid-template-columns:1.4fr 60px 2fr;gap:8px;padding:6px 0;border-bottom:1px dashed #e2e8f0;font-size:13px;align-items:center}
+  .risk-neg{font-weight:700;color:#b91c1c;text-align:right}
+  .risk-note{color:#475569}
+  #mvp-list{list-style:none;padding:0;font-size:13px}
+  #mvp-list li{padding:4px 0}
+  .hm-grid{display:grid;gap:3px;font-size:12px;align-items:stretch}
+  .hm-head{background:#0f172a;color:#fff;padding:6px;border-radius:6px;font-weight:600;text-align:center}
+  .hm-game{background:#f8fafc;padding:6px;border-radius:6px;font-weight:600}
+  .hm-cell{padding:8px 4px;border-radius:6px;text-align:center;font-weight:700}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0;font-size:12px;color:#334155}
+  .lg{display:inline-flex;align-items:center;gap:6px}
+  .lg i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #cbd5e1}
+  #csv-status{font-size:13px;margin:8px 0}
+  code{background:#f1f5f9;padding:1px 4px;border-radius:4px;font-size:12px}
+  #patterns-list{padding-left:18px;font-size:13px}
+  #patterns-list li{margin-bottom:6px}
+  #heatmap-container{overflow-x:auto}
+  .hidden{display:none !important}
+  @media print{
+    .topbar{background:#fff;color:#000;border-bottom:1px solid #ccc}
+    .tabs,.actions,.controls,#csv-file,.btn-ghost{display:none !important}
+    .tab-panel{display:none !important}
+    .tab-panel.active{display:block !important}
+    body{background:#fff}
+    .card{break-inside:avoid}
+  }
+  @media (max-width:700px){
+    .topbar{flex-direction:column}
+    .risk-row{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>Характеристики игрового продукта и выбор пользователя</h1>
+    <p>Дашборд НИР: 15 игр, 183 отзыва Steam, 10 категорий, проектная модель</p>
+  </div>
+  <div class="actions">
+    <button id="btn-print">Печать / PDF</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">Обзор</button>
+  <button data-tab="games">Игры</button>
+  <button data-tab="compare">Сравнение</button>
+  <button data-tab="categories">Категории</button>
+  <button data-tab="heatmap">Тепловая карта</button>
+  <button data-tab="model">Проектная модель</button>
+  <button data-tab="method">Методология</button>
+</nav>
+
+<main>
+  <section id="tab-overview" class="tab-panel active">
+    <div class="panel-head">
+      <h2>Обзор</h2>
+      <p class="muted">Пилотный качественно-количественный анализ: 15 игр, 183 русскоязычных отзыва Steam, 10 категорий, 8 экспертных параметров.</p>
+    </div>
+    <div class="kpi-grid" id="overview-kpis"></div>
+    <div class="warn-box" id="overview-warn"></div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Топ-5 мотиваторов</h3>
+        <div class="chart-box"><canvas id="motivatorsChart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Топ-5 стоп-факторов</h3>
+        <div class="chart-box"><canvas id="stopChart"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Кросс-игровые паттерны</h3>
+      <ul id="patterns-list"></ul>
+    </div>
+  </section>
+
+  <section id="tab-games" class="tab-panel">
+    <div class="panel-head">
+      <h2>Игры выборки</h2>
+      <p class="muted">Порядок в списке не отражает популярность или рейтинг. Клик по строке открывает карточку игры.</p>
+    </div>
+    <div class="controls">
+      <input type="search" id="game-search" placeholder="Поиск по названию или кластеру">
+      <select id="game-cluster"><option value="">Все кластеры</option></select>
+      <select id="game-sort">
+        <option value="name">Сортировка: по названию</option>
+        <option value="steamPct">По доле положительных отзывов Steam</option>
+        <option value="revTotal">По числу отзывов в выборке</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>№</th><th>Игра</th><th>Кластер</th><th>Steam, % полож.</th><th>Отзывов Steam</th><th>В выборке</th><th>Пол. / Смеш. / Отр.</th><th>Ср. эксперт</th>
+          </tr>
+        </thead>
+        <tbody id="games-table-body"></tbody>
+      </table>
+    </div>
+    <div id="game-detail" class="card detail hidden"></div>
+  </section>
+
+  <section id="tab-compare" class="tab-panel">
+    <div class="panel-head">
+      <h2>Сравнение профилей</h2>
+      <p class="muted">Выберите от 2 до 4 игр. Радарная диаграмма показывает экспертные оценки по 8 параметрам (шкала 0–3).</p>
+    </div>
+    <div id="compare-picker" class="chip-grid"></div>
+    <p id="compare-note" class="muted"></p>
+    <div class="card">
+      <div class="chart-box tall"><canvas id="compareRadar"></canvas></div>
+    </div>
+  </section>
+
+  <section id="tab-categories" class="tab-panel">
+    <div class="panel-head">
+      <h2>Категории упоминаний</h2>
+      <p class="muted">183 отзыва, 10 категорий. Положительные и отрицательные упоминания.</p>
+    </div>
+    <div class="controls">
+      <label><input type="radio" name="cat-src" value="builtin" checked> Встроенные агрегаты</label>
+      <label><input type="radio" name="cat-src" value="csv" disabled> Загруженный CSV</label>
+    </div>
+    <div class="card">
+      <div class="chart-box tall"><canvas id="catChart"></canvas></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>№</th><th>Категория</th><th>Всего</th><th>Положительных</th><th>Отрицательных</th></tr></thead>
+        <tbody id="cat-table-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tab-heatmap" class="tab-panel">
+    <div class="panel-head">
+      <h2>Тепловая карта</h2>
+      <p class="muted">Экспертные оценки 0–3 по 8 параметрам. При загрузке CSV можно переключиться на частоты упоминаний по 10 категориям.</p>
+    </div>
+    <div class="controls">
+      <label><input type="radio" name="hm-mode" value="expert" checked> Экспертные оценки (0–3)</label>
+      <label><input type="radio" name="hm-mode" value="csv" id="hm-mode-csv" disabled> Отзывы Steam (CSV)</label>
+    </div>
+    <div id="heatmap-legend" class="legend"></div>
+    <div id="heatmap-container"></div>
+  </section>
+
+  <section id="tab-model" class="tab-panel">
+    <div class="panel-head">
+      <h2>Проектная модель</h2>
+      <p class="muted">Три слоя параметров, карта рисков и чек-лист MVP.</p>
+    </div>
+    <div class="layers" id="layers"></div>
+    <div class="card">
+      <h3>Карта рисков и стоп-факторов</h3>
+      <div id="risk-list"></div>
+    </div>
+    <div class="card">
+      <h3>Чек-лист MVP</h3>
+      <ul id="mvp-list"></ul>
+    </div>
+  </section>
+
+  <section id="tab-method" class="tab-panel">
+    <div class="panel-head">
+      <h2>Методология и источники</h2>
+      <p class="muted">Источники формирования выборки, загрузка CSV, словарь кодов и ограничения.</p>
+    </div>
+    <div class="card">
+      <h3>Источники и даты</h3>
+      <ul id="sources-list"></ul>
+    </div>
+    <div class="card">
+      <h3>Загрузка CSV</h3>
+      <input type="file" id="csv-file" accept=".csv,text/csv">
+      <p id="csv-status" class="muted">CSV не загружен. Используются встроенные агрегаты.</p>
+      <p class="muted">Ожидаемые колонки: game, review_id, rating, categories, positive_categories, negative_categories, quote. Категории внутри ячейки разделены точкой с запятой. Английские коды преобразуются в русские названия.</p>
+    </div>
+    <div class="card">
+      <h3>Словарь кодов</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Код</th><th>Русское название</th></tr></thead>
+          <tbody id="code-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Ограничения</h3>
+      <ul id="limits-list"></ul>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ===================== ДАННЫЕ ===================== */
+const GAMES = [
+  { name: "Elden Ring", cluster: "Челлендж / соулслайк", note: "", steamPct: 93, steamReviews: 843600, revTotal: 10, revPos: 1, revMixed: 6, revNeg: 3, expert: [3,3,3,2,3,3,2,2] },
+  { name: "Red Dead Redemption 2", cluster: "Открытый мир и иммерсия", note: "", steamPct: 92, steamReviews: 894500, revTotal: 10, revPos: 6, revMixed: 2, revNeg: 2, expert: [2,1,3,3,3,3,1,2] },
+  { name: "Baldur's Gate 3", cluster: "Нарратив и агентность", note: "", steamPct: 96, steamReviews: 771100, revTotal: 5, revPos: 2, revMixed: 2, revNeg: 1, expert: [3,2,3,3,2,3,3,3] },
+  { name: "Skyrim (Special Edition)", cluster: "Открытый мир и иммерсия", note: "", steamPct: 94, steamReviews: 226600, revTotal: 12, revPos: 5, revMixed: 5, revNeg: 2, expert: [2,1,3,2,2,3,1,2] },
+  { name: "Outer Wilds", cluster: "Исследование и новизна", note: "", steamPct: 95, steamReviews: 59800, revTotal: 17, revPos: 12, revMixed: 4, revNeg: 1, expert: [3,2,2,3,2,3,0,3] },
+  { name: "Disco Elysium", cluster: "Нарратив и агентность", note: "", steamPct: 93, steamReviews: 86700, revTotal: 13, revPos: 8, revMixed: 4, revNeg: 1, expert: [1,1,2,3,2,3,0,3] },
+  { name: "Mass Effect Legendary Edition", cluster: "Нарратив и агентность", note: "", steamPct: 90, steamReviews: 44100, revTotal: 14, revPos: 8, revMixed: 4, revNeg: 2, expert: [2,1,3,3,2,3,0,2] },
+  { name: "Clair Obscur: Expedition 33", cluster: "Нарратив и агентность", note: "Свежий хит", steamPct: 95, steamReviews: 187000, revTotal: 15, revPos: 6, revMixed: 6, revNeg: 3, expert: [3,2,2,3,3,3,0,3] },
+  { name: "Dark Souls: Remastered", cluster: "Челлендж / соулслайк", note: "", steamPct: 90, steamReviews: 68200, revTotal: 9, revPos: 3, revMixed: 3, revNeg: 3, expert: [3,3,2,2,2,3,2,3] },
+  { name: "Hollow Knight", cluster: "Челлендж / соулслайк", note: "Пограничная с профилем «Исследование и новизна»", steamPct: 97, steamReviews: 320900, revTotal: 8, revPos: 3, revMixed: 3, revNeg: 2, expert: [3,2,3,2,3,3,0,2] },
+  { name: "Stardew Valley", cluster: "Cozy / песочница / прогрессия", note: "", steamPct: 98, steamReviews: 724000, revTotal: 11, revPos: 8, revMixed: 3, revNeg: 0, expert: [3,1,3,2,2,3,2,2] },
+  { name: "Cyberpunk 2077", cluster: "Открытый мир и иммерсия", note: "", steamPct: 87, steamReviews: 916500, revTotal: 11, revPos: 3, revMixed: 6, revNeg: 2, expert: [2,1,3,3,3,3,0,2] },
+  { name: "Dishonored 2", cluster: "Исследование и новизна", note: "", steamPct: 89, steamReviews: 38000, revTotal: 8, revPos: 4, revMixed: 3, revNeg: 1, expert: [3,2,2,2,3,3,0,3] },
+  { name: "Terraria", cluster: "Cozy / песочница / прогрессия", note: "", steamPct: 97, steamReviews: 1055500, revTotal: 20, revPos: 16, revMixed: 3, revNeg: 1, expert: [3,1,3,1,2,2,3,2] },
+  { name: "Counter-Strike 2", cluster: "Сервисный / соревновательный полюс", note: "", steamPct: 87, steamReviews: 8282200, revTotal: 20, revPos: 5, revMixed: 7, revNeg: 8, expert: [3,3,1,0,2,2,3,1] }
+];
+
+const EXPERT_PARAMS = [
+  "Ядро геймплея",
+  "Сложность и обучение",
+  "Контент и прогрессия",
+  "Нарратив и агентность",
+  "Визуал и интерфейс",
+  "Аудио и атмосфера",
+  "Социальность и сервис",
+  "Оригинальность и новизна"
+];
+
+const EXPERT_RADAR_LABELS = [
+  "Геймплей", "Сложность", "Контент", "Нарратив",
+  "Визуал", "Аудио", "Социальность", "Оригинальность"
+];
+
+const CATEGORIES = [
+  { name: "Геймплей и механики", total: 156, pos: 105, neg: 70 },
+  { name: "Контент и прогрессия", total: 133, pos: 82, neg: 71 },
+  { name: "Нарратив и мир", total: 121, pos: 91, neg: 43 },
+  { name: "Визуал и интерфейс", total: 101, pos: 82, neg: 27 },
+  { name: "Сложность и обучение", total: 67, pos: 23, neg: 46 },
+  { name: "Аудио и атмосфера", total: 65, pos: 59, neg: 9 },
+  { name: "Оригинальность и новизна", total: 59, pos: 36, neg: 21 },
+  { name: "Техническое состояние", total: 41, pos: 11, neg: 31 },
+  { name: "Социальность и сообщество", total: 38, pos: 21, neg: 17 },
+  { name: "Монетизация и цена", total: 10, pos: 4, neg: 5 }
+];
+
+const TOP_MOTIVATORS = [
+  { name: "Геймплей и механики", value: 105 },
+  { name: "Нарратив и мир", value: 91 },
+  { name: "Контент и прогрессия", value: 82 },
+  { name: "Визуал и интерфейс", value: 82 },
+  { name: "Аудио и атмосфера", value: 59 }
+];
+
+const TOP_STOPFACTORS = [
+  { name: "Контент и прогрессия", value: 71 },
+  { name: "Геймплей и механики", value: 70 },
+  { name: "Сложность и обучение", value: 46 },
+  { name: "Нарратив и мир", value: 43 },
+  { name: "Техническое состояние", value: 31 }
+];
+
+const PATTERNS = [
+  "«Контент и прогрессия» и «Нарратив и мир» – двусторонние категории: хвалят за объём и историю, ругают за затянутость и гринд.",
+  "«Техническое состояние» – концентрированный негатив: 31 отрицательное упоминание против 11 положительных.",
+  "«Сложность и обучение» поляризована: 23 положительных против 46 отрицательных.",
+  "«Социальность и сообщество» расколота: 21 положительное против 17 отрицательных.",
+  "«Оригинальность и новизна» поляризована: 36 положительных против 21 отрицательных.",
+  "«Монетизация и цена» упоминается редко и преимущественно негативно: 4 положительных против 5 отрицательных."
+];
+
+const LIMITATIONS = [
+  "183 отзыва; 5–20 отзывов на игру.",
+  "По 4 играм менее 10 отзывов: Baldur's Gate 3, Hollow Knight, Dishonored 2, Dark Souls: Remastered.",
+  "Русскоязычный сдвиг выборки.",
+  "Категория «Геймплей и механики» перегружена: 85% отзывов.",
+  "«Монетизация и цена» представлена слабо: 10 упоминаний.",
+  "Возможен review bombing; даты неоднородны.",
+  "Выборка самоотборная; это пилотный качественно-количественный анализ."
+];
+
+const CODE_MAP = {
+  GAMEPLAY: "Геймплей и механики",
+  DIFFICULTY: "Сложность и обучение",
+  CONTENT: "Контент и прогрессия",
+  NARRATIVE: "Нарратив и мир",
+  VISUAL: "Визуал и интерфейс",
+  AUDIO: "Аудио и атмосфера",
+  TECH: "Техническое состояние",
+  MONETIZATION: "Монетизация и цена",
+  SOCIAL: "Социальность и сообщество",
+  ORIGINALITY: "Оригинальность и новизна"
+};
+
+const SOURCES = [
+  "Backloggd Top-250 Favorite Games (community list 2026), дата обращения 19.12.2026",
+  "Reddit r/GirlGamers: топ-10 по upvotes, топ-10 по комментариям, номинации по категориям, дата обращения 19.12.2026",
+  "Внешний Twitter/X-опрос (@shegan35), дата обращения 19.12.2026",
+  "BAFTA Most Influential Video Game of All Time (опрос)",
+  "SteamDB и Steam Charts, дата обращения 19.12.2026",
+  "Пилотный контент-анализ 183 русскоязычных отзывов Steam, дата анализа 22.12.2026"
+];
+
+const LAYERS = {
+  core: {
+    title: "Гигиеническое ядро",
+    subtitle: "Обязательно. Без этого продукт отторгается.",
+    items: [
+      "Ядро геймплея и отзывчивость управления",
+      "Базовое обучение и доступность",
+      "Читаемость интерфейса и визуала",
+      "Техническая стабильность",
+      "Отсутствие агрессивных монетизационных анти-паттернов"
+    ]
+  },
+  diff: {
+    title: "Дифференцирующие параметры",
+    subtitle: "Выбор ниши. 2–3 ядровых параметра, а не «средний по всем».",
+    items: [
+      "Сложность и челлендж",
+      "Нарратив и агентность",
+      "Социальность и сервис",
+      "Глубина прогрессии и песочница",
+      "Оригинальность и новизна",
+      "Глубина и вариативность геймплея"
+    ]
+  },
+  support: {
+    title: "Поддерживающие параметры",
+    subtitle: "Усиливают ядро и дифференциаторы, но редко определяют выбор сами по себе.",
+    items: [
+      "Аудио и атмосфера",
+      "Визуальная идентичность",
+      "Прогрессия вне ядровых ниш"
+    ]
+  }
+};
+
+const RISKS = [
+  { name: "Контент и прогрессия", neg: 71, note: "Затянутость, гринд, повторяемость" },
+  { name: "Геймплей и механики", neg: 70, note: "Слабое ядро, неотзывчивое управление" },
+  { name: "Сложность и обучение", neg: 46, note: "Высокий порог входа без обучения" },
+  { name: "Нарратив и мир", neg: 43, note: "Слабая история, отсутствие агентности" },
+  { name: "Техническое состояние", neg: 31, note: "Баги, оптимизация, сеть" },
+  { name: "Оригинальность и новизна", neg: 21, note: "Вторичность, клише" },
+  { name: "Социальность и сообщество", neg: 17, note: "Токсичность, читеры" },
+  { name: "Монетизация и цена", neg: 5, note: "Pay-to-win, кейсы, скрытые платежи" }
+];
+
+const MVP_CHECKLIST = [
+  "Закрыто гигиеническое ядро (5 пунктов).",
+  "Выбраны 2–3 дифференцирующих параметра под целевую нишу.",
+  "Исключены анти-паттерны: pay-to-win, технические проблемы на старте, перегруженный туториал, пустой открытый мир, нечитаемый UI.",
+  "Определён целевой сегмент по возрасту и опыту.",
+  "Настроен сбор обратной связи: плейтесты, удержание первых сессий, мониторинг отзывов.",
+  "Дашборд обновляется при изменении данных."
+];
+
+const PALETTE = ['#1d4ed8','#16a34a','#ea580c','#7c3aed','#0891b2','#be123c'];
+
+/* ===================== СОСТОЯНИЕ ===================== */
+let charts = {};
+let csvStats = null;
+let csvSummary = null;
+let categorySource = 'builtin';
+let heatmapMode = 'expert';
+let gamesSort = 'name';
+let gamesSearch = '';
+let gamesCluster = '';
+let compareSelection = new Set(["Elden Ring","Disco Elysium","Stardew Valley","Counter-Strike 2"]);
+const hasChart = typeof Chart !== 'undefined';
+
+/* ===================== ХЕЛПЕРЫ ===================== */
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function destroyChart(id){
+  if (charts[id]) { try { charts[id].destroy(); } catch(e){} delete charts[id]; }
+}
+
+function expertColor(v){
+  if (v >= 3) return { bg: '#1e3a8a', fg: '#ffffff' };
+  if (v === 2) return { bg: '#818cf8', fg: '#ffffff' };
+  if (v === 1) return { bg: '#c7d2fe', fg: '#1e293b' };
+  return { bg: '#f1f5f9', fg: '#64748b' };
+}
+
+function csvColor(v, max){
+  if (!v) return { bg: '#f1f5f9', fg: '#64748b' };
+  const t = Math.min(1, v / Math.max(1, max));
+  const light = 92 - t * 62;
+  return { bg: `hsl(220, 70%, ${light}%)`, fg: t > 0.55 ? '#ffffff' : '#0f172a' };
+}
+
+/* ===================== ОБЗОР ===================== */
+function renderOverview(){
+  const totalRev = GAMES.reduce((s,g)=>s+g.revTotal,0);
+  const pos = GAMES.reduce((s,g)=>s+g.revPos,0);
+  const mix = GAMES.reduce((s,g)=>s+g.revMixed,0);
+  const neg = GAMES.reduce((s,g)=>s+g.revNeg,0);
+  const kpis = [
+    { num: String(GAMES.length), label: 'игр в выборке' },
+    { num: String(totalRev), label: 'отзывов проанализировано' },
+    { num: String(pos), label: 'положительных' },
+    { num: String(mix), label: 'смешанных' },
+    { num: String(neg), label: 'отрицательных' },
+    { num: String(CATEGORIES.length), label: 'категорий кодирования' }
+  ];
+  document.getElementById('overview-kpis').innerHTML = kpis.map(k => `<div class="kpi"><span class="kpi-num">${esc(k.num)}</span><span class="kpi-label">${esc(k.label)}</span></div>`).join('');
+  document.getElementById('overview-warn').innerHTML = '<b>Ограничения выборки.</b> ' + LIMITATIONS.map(esc).join(' ');
+  document.getElementById('patterns-list').innerHTML = PATTERNS.map(p => `<li>${esc(p)}</li>`).join('');
+}
+
+function renderTopBars(){
+  if (!hasChart) return;
+  destroyChart('motivatorsChart');
+  destroyChart('stopChart');
+  const mCtx = document.getElementById('motivatorsChart');
+  const sCtx = document.getElementById('stopChart');
+  if (mCtx) {
+    charts['motivatorsChart'] = new Chart(mCtx, {
+      type: 'bar',
+      data: {
+        labels: TOP_MOTIVATORS.map(x => x.name),
+        datasets: [{ label: 'Положительных упоминаний', data: TOP_MOTIVATORS.map(x => x.value), backgroundColor: '#16a34a' }]
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true }, y: { ticks: { font: { size: 11 } } } }
+      }
+    });
+  }
+  if (sCtx) {
+    charts['stopChart'] = new Chart(sCtx, {
+      type: 'bar',
+      data: {
+        labels: TOP_STOPFACTORS.map(x => x.name),
+        datasets: [{ label: 'Отрицательных упоминаний', data: TOP_STOPFACTORS.map(x => x.value), backgroundColor: '#dc2626' }]
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true }, y: { ticks: { font: { size: 11 } } } }
+      }
+    });
+  }
+}
+
+/* ===================== ИГРЫ ===================== */
+function renderGames(){
+  const tbody = document.getElementById('games-table-body');
+  let list = GAMES.slice();
+  if (gamesCluster) list = list.filter(g => g.cluster === gamesCluster);
+  if (gamesSearch) {
+    const q = gamesSearch.toLowerCase();
+    list = list.filter(g => g.name.toLowerCase().includes(q) || g.cluster.toLowerCase().includes(q));
+  }
+  if (gamesSort === 'steamPct') list.sort((a,b) => b.steamPct - a.steamPct);
+  else if (gamesSort === 'revTotal') list.sort((a,b) => b.revTotal - a.revTotal);
+  else list.sort((a,b) => a.name.localeCompare(b.name, 'ru'));
+
+  tbody.innerHTML = list.map((g, i) => {
+    const avg = (g.expert.reduce((a,b) => a + b, 0) / 8).toFixed(2);
+    return `<tr data-game="${esc(g.name)}">
+      <td>${i + 1}</td>
+      <td><b>${esc(g.name)}</b>${g.note ? `<br><span class="muted">${esc(g.note)}</span>` : ''}</td>
+      <td>${esc(g.cluster)}</td>
+      <td>${g.steamPct}%</td>
+      <td>${g.steamReviews.toLocaleString('ru-RU')}</td>
+      <td>${g.revTotal}</td>
+      <td>${g.revPos} / ${g.revMixed} / ${g.revNeg}</td>
+      <td>${avg}</td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('tr').forEach(tr => {
+    tr.addEventListener('click', () => showGameDetail(tr.dataset.game));
+  });
+}
+
+function showGameDetail(name){
+  const g = GAMES.find(x => x.name === name);
+  if (!g) return;
+  const panel = document.getElementById('game-detail');
+  panel.classList.remove('hidden');
+  panel.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <h3>${esc(g.name)}</h3>
+        <p class="muted">${esc(g.cluster)}${g.note ? ' · ' + esc(g.note) : ''}</p>
+      </div>
+      <button class="btn-ghost" id="detail-close">Закрыть</button>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><span class="kpi-num">${g.steamPct}%</span><span class="kpi-label">положительных отзывов Steam</span></div>
+      <div class="kpi"><span class="kpi-num">${g.steamReviews.toLocaleString('ru-RU')}</span><span class="kpi-label">отзывов Steam</span></div>
+      <div class="kpi"><span class="kpi-num">${g.revTotal}</span><span class="kpi-label">отзывов в выборке</span></div>
+      <div class="kpi"><span class="kpi-num">${(g.expert.reduce((a,b) => a + b, 0) / 8).toFixed(2)}</span><span class="kpi-label">средняя экспертная оценка</span></div>
+    </div>
+    <div class="detail-grid">
+      <div class="chart-box"><canvas id="detailRadar"></canvas></div>
+      <div>
+        <h4>Тональность отзывов в выборке</h4>
+        <div class="stackbar">
+          <div class="seg pos" style="width:${(g.revPos / g.revTotal * 100).toFixed(1)}%"></div>
+          <div class="seg mix" style="width:${(g.revMixed / g.revTotal * 100).toFixed(1)}%"></div>
+          <div class="seg neg" style="width:${(g.revNeg / g.revTotal * 100).toFixed(1)}%"></div>
+        </div>
+        <p class="muted">Положительные: ${g.revPos}; смешанные: ${g.revMixed}; отрицательные: ${g.revNeg}.</p>
+        <h4>Экспертные оценки</h4>
+        <ul class="expert-list">
+          ${EXPERT_PARAMS.map((p, i) => `<li><span>${esc(p)}</span><b>${g.expert[i]}</b></li>`).join('')}
+        </ul>
+      </div>
+    </div>
+  `;
+  document.getElementById('detail-close').addEventListener('click', () => panel.classList.add('hidden'));
+  destroyChart('detailRadar');
+  const ctx = document.getElementById('detailRadar');
+  if (ctx && hasChart) {
+    charts['detailRadar'] = new Chart(ctx, {
+      type: 'radar',
+      data: {
+        labels: EXPERT_RADAR_LABELS,
+        datasets: [{
+          label: g.name,
+          data: g.expert,
+          backgroundColor: 'rgba(29,78,216,0.18)',
+          borderColor: '#1d4ed8',
+          borderWidth: 2,
+          pointBackgroundColor: '#1d4ed8',
+          pointRadius: 3
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { r: { min: 0, max: 3, ticks: { stepSize: 1 }, pointLabels: { font: { size: 11 } } } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  } else if (ctx && !hasChart) {
+    ctx.parentElement.innerHTML = '<p class="muted">График недоступен: библиотека Chart.js не загружена.</p>';
+  }
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ===================== СРАВНЕНИЕ ===================== */
+function setCompareNote(msg){ document.getElementById('compare-note').textContent = msg || ''; }
+
+function renderComparePicker(){
+  const container = document.getElementById('compare-picker');
+  container.innerHTML = GAMES.map(g => {
+    const checked = compareSelection.has(g.name) ? 'checked' : '';
+    return `<label class="chip"><input type="checkbox" value="${esc(g.name)}" ${checked}> ${esc(g.name)}</label>`;
+  }).join('');
+  container.querySelectorAll('input').forEach(cb => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) {
+        if (compareSelection.size >= 4) {
+          cb.checked = false;
+          setCompareNote('Можно выбрать не более 4 игр.');
+          return;
+        }
+        compareSelection.add(cb.value);
+      } else {
+        compareSelection.delete(cb.value);
+      }
+      setCompareNote('');
+      renderCompareChart();
+    });
+  });
+}
+
+function renderCompareChart(){
+  if (!hasChart) return;
+  destroyChart('compareRadar');
+  const ctx = document.getElementById('compareRadar');
+  if (!ctx) return;
+  const selected = GAMES.filter(g => compareSelection.has(g.name));
+  if (selected.length === 0) {
+    setCompareNote('Выберите игры для сравнения.');
+    return;
+  }
+  if (selected.length < 2) {
+    setCompareNote('Выберите хотя бы 2 игры для сравнения.');
+  }
+  const datasets = selected.map((g, i) => ({
+    label: g.name,
+    data: g.expert,
+    backgroundColor: 'transparent',
+    borderColor: PALETTE[i % PALETTE.length],
+    borderWidth: 2,
+    pointBackgroundColor: PALETTE[i % PALETTE.length],
+    pointRadius: 3
+  }));
+  charts['compareRadar'] = new Chart(ctx, {
+    type: 'radar',
+    data: { labels: EXPERT_RADAR_LABELS, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { r: { min: 0, max: 3, ticks: { stepSize: 1 }, pointLabels: { font: { size: 11 } } } },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+    }
+  });
+}
+
+/* ===================== КАТЕГОРИИ ===================== */
+function getCategoryData(){
+  if (categorySource === 'csv' && csvSummary) {
+    return csvSummary.categories.slice().sort((a,b) => b.total - a.total);
+  }
+  return CATEGORIES.slice().sort((a,b) => b.total - a.total);
+}
+
+function renderCategories(){
+  const data = getCategoryData();
+  destroyChart('catChart');
+  const ctx = document.getElementById('catChart');
+  if (ctx && hasChart) {
+    charts['catChart'] = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: data.map(x => x.name),
+        datasets: [
+          { label: 'Положительные', data: data.map(x => x.pos), backgroundColor: '#16a34a' },
+          { label: 'Отрицательные', data: data.map(x => x.neg), backgroundColor: '#dc2626' }
+        ]
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { x: { beginAtZero: true }, y: { ticks: { font: { size: 11 } } } }
+      }
+    });
+  } else if (ctx && !hasChart) {
+    ctx.parentElement.innerHTML = '<p class="muted">График недоступен: библиотека Chart.js не загружена.</p>';
+  }
+  const tbody = document.getElementById('cat-table-body');
+  tbody.innerHTML = data.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${x.total}</td><td>${x.pos}</td><td>${x.neg}</td></tr>`).join('');
+}
+
+/* ===================== ТЕПЛОВАЯ КАРТА ===================== */
+function renderHeatmap(){
+  const container = document.getElementById('heatmap-container');
+  const legend = document.getElementById('heatmap-legend');
+  if (heatmapMode === 'expert') {
+    legend.innerHTML = `
+      <span class="lg"><i style="background:#f1f5f9"></i>0 – отсутствует</span>
+      <span class="lg"><i style="background:#c7d2fe"></i>1 – слабо</span>
+      <span class="lg"><i style="background:#818cf8"></i>2 – поддерживающая</span>
+      <span class="lg"><i style="background:#1e3a8a"></i>3 – ядро</span>
+    `;
+    const cols = EXPERT_PARAMS.length;
+    let html = `<div class="hm-grid" style="grid-template-columns: 230px repeat(${cols}, minmax(80px, 1fr));">`;
+    html += `<div class="hm-head hm-game">Игра</div>`;
+    EXPERT_PARAMS.forEach(p => { html += `<div class="hm-head">${esc(p)}</div>`; });
+    GAMES.forEach(g => {
+      html += `<div class="hm-game">${esc(g.name)}</div>`;
+      g.expert.forEach(v => {
+        const c = expertColor(v);
+        html += `<div class="hm-cell" style="background:${c.bg};color:${c.fg}">${v}</div>`;
+      });
+    });
+    html += `</div>`;
+    container.innerHTML = html;
+  } else {
+    if (!csvStats) {
+      container.innerHTML = '<p class="muted">CSV не загружен. Используйте вкладку «Методология».</p>';
+      legend.innerHTML = '';
+      return;
+    }
+    const cats = CATEGORIES.map(c => c.name);
+    let max = 0;
+    GAMES.forEach(g => {
+      const row = csvStats[g.name] || {};
+      cats.forEach(c => { const v = row[c] ? row[c].total : 0; if (v > max) max = v; });
+    });
+    legend.innerHTML = `<span class="lg">Шкала: от светлого (0) к тёмному (макс. ${max})</span>`;
+    let html = `<div class="hm-grid" style="grid-template-columns: 230px repeat(${cats.length}, minmax(72px, 1fr));">`;
+    html += `<div class="hm-head hm-game">Игра</div>`;
+    cats.forEach(c => { html += `<div class="hm-head">${esc(c)}</div>`; });
+    GAMES.forEach(g => {
+      html += `<div class="hm-game">${esc(g.name)}</div>`;
+      const row = csvStats[g.name] || {};
+      cats.forEach(c => {
+        const v = row[c] ? row[c].total : 0;
+        const col = csvColor(v, max);
+        html += `<div class="hm-cell" style="background:${col.bg};color:${col.fg}">${v}</div>`;
+      });
+    });
+    html += `</div>`;
+    container.innerHTML = html;
+  }
+}
+
+/* ===================== ПРОЕКТНАЯ МОДЕЛЬ ===================== */
+function renderModel(){
+  document.getElementById('layers').innerHTML = `
+    <div class="layer layer-core">
+      <h3>${esc(LAYERS.core.title)}</h3>
+      <p class="muted">${esc(LAYERS.core.subtitle)}</p>
+      <ul>${LAYERS.core.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    </div>
+    <div class="layer layer-diff">
+      <h3>${esc(LAYERS.diff.title)}</h3>
+      <p class="muted">${esc(LAYERS.diff.subtitle)}</p>
+      <ul>${LAYERS.diff.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    </div>
+    <div class="layer layer-support">
+      <h3>${esc(LAYERS.support.title)}</h3>
+      <p class="muted">${esc(LAYERS.support.subtitle)}</p>
+      <ul>${LAYERS.support.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+    </div>
+  `;
+  document.getElementById('risk-list').innerHTML = RISKS.map(r => `
+    <div class="risk-row">
+      <span class="risk-name">${esc(r.name)}</span>
+      <span class="risk-neg">${r.neg}</span>
+      <span class="risk-note">${esc(r.note)}</span>
+    </div>
+  `).join('');
+  document.getElementById('mvp-list').innerHTML = MVP_CHECKLIST.map(i => `<li><label><input type="checkbox"> ${esc(i)}</label></li>`).join('');
+}
+
+/* ===================== МЕТОДОЛОГИЯ ===================== */
+function renderMethod(){
+  document.getElementById('sources-list').innerHTML = SOURCES.map(s => `<li>${esc(s)}</li>`).join('');
+  document.getElementById('limits-list').innerHTML = LIMITATIONS.map(s => `<li>${esc(s)}</li>`).join('');
+  document.getElementById('code-table-body').innerHTML = Object.entries(CODE_MAP).map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td>${esc(v)}</td></tr>`).join('');
+}
+
+/* ===================== CSV ===================== */
+function processCsvRows(rows){
+  const stats = {};
+  const catTotals = {};
+  Object.values(CODE_MAP).forEach(ru => { catTotals[ru] = { total: 0, pos: 0, neg: 0 }; });
+  let validRows = 0;
+  rows.forEach(r => {
+    const game = (r.game || '').trim();
+    if (!game) return;
+    validRows++;
+    if (!stats[game]) stats[game] = {};
+    const split = (s) => (s || '').split(';').map(x => x.trim()).filter(Boolean);
+    const cats = Array.from(new Set(split(r.categories)));
+    const pos = Array.from(new Set(split(r.positive_categories)));
+    const neg = Array.from(new Set(split(r.negative_categories)));
+    cats.forEach(c => {
+      const ru = CODE_MAP[c] || c;
+      if (!stats[game][ru]) stats[game][ru] = { total: 0, pos: 0, neg: 0 };
+      stats[game][ru].total++;
+      catTotals[ru].total++;
+    });
+    pos.forEach(c => {
+      const ru = CODE_MAP[c] || c;
+      if (!stats[game][ru]) stats[game][ru] = { total: 0, pos: 0, neg: 0 };
+      stats[game][ru].pos++;
+      catTotals[ru].pos++;
+    });
+    neg.forEach(c => {
+      const ru = CODE_MAP[c] || c;
+      if (!stats[game][ru]) stats[game][ru] = { total: 0, pos: 0, neg: 0 };
+      stats[game][ru].neg++;
+      catTotals[ru].neg++;
+    });
+  });
+  csvStats = stats;
+  csvSummary = {
+    rows: validRows,
+    games: Object.keys(stats).length,
+    categories: Object.entries(catTotals).map(([name, v]) => ({ name, ...v }))
+  };
+  document.getElementById('csv-status').textContent = `CSV обработан: строк ${validRows}; игр ${Object.keys(stats).length}; категорий ${Object.keys(catTotals).length}.`;
+  document.getElementById('hm-mode-csv').disabled = false;
+  const catCsvRadio = document.querySelector('input[name="cat-src"][value="csv"]');
+  if (catCsvRadio) catCsvRadio.disabled = false;
+  if (categorySource === 'csv') renderCategories();
+  if (heatmapMode === 'csv') renderHeatmap();
+}
+
+/* ===================== ВКЛАДКИ ===================== */
+function switchTab(name){
+  const btn = document.querySelector(`#tabs button[data-tab="${name}"]`);
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+  if (name === 'overview') renderTopBars();
+  if (name === 'games') renderGames();
+  if (name === 'compare') { renderComparePicker(); renderCompareChart(); }
+  if (name === 'categories') renderCategories();
+  if (name === 'heatmap') renderHeatmap();
+}
+
+/* ===================== ИНИЦИАЛИЗАЦИЯ ===================== */
+document.addEventListener('DOMContentLoaded', () => {
+  renderOverview();
+  renderModel();
+  renderMethod();
+
+  if (!hasChart) {
+    document.querySelectorAll('.chart-box').forEach(box => {
+      if (!box.querySelector('canvas')) return;
+      box.innerHTML = '<p class="muted">График недоступен: библиотека Chart.js не загружена. Таблицы и тепловая карта работают.</p>';
+    });
+  }
+
+  const clusterSel = document.getElementById('game-cluster');
+  Array.from(new Set(GAMES.map(g => g.cluster))).forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c;
+    clusterSel.appendChild(o);
+  });
+
+  document.getElementById('tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    switchTab(btn.dataset.tab);
+  });
+
+  document.getElementById('game-search').addEventListener('input', (e) => {
+    gamesSearch = e.target.value.trim();
+    renderGames();
+  });
+  document.getElementById('game-cluster').addEventListener('change', (e) => {
+    gamesCluster = e.target.value;
+    renderGames();
+  });
+  document.getElementById('game-sort').addEventListener('change', (e) => {
+    gamesSort = e.target.value;
+    renderGames();
+  });
+
+  document.querySelectorAll('input[name="cat-src"]').forEach(r => {
+    r.addEventListener('change', () => {
+      categorySource = r.value;
+      renderCategories();
+    });
+  });
+
+  document.querySelectorAll('input[name="hm-mode"]').forEach(r => {
+    r.addEventListener('change', () => {
+      heatmapMode = r.value;
+      renderHeatmap();
+    });
+  });
+
+  document.getElementById('btn-print').addEventListener('click', () => window.print());
+
+  const csvInput = document.getElementById('csv-file');
+  csvInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (typeof Papa === 'undefined') {
+      document.getElementById('csv-status').textContent = 'Библиотека PapaParse не загружена. Загрузка CSV недоступна.';
+      return;
+    }
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (res) => processCsvRows(res.data),
+      error: (err) => { document.getElementById('csv-status').textContent = 'Ошибка чтения CSV: ' + err.message; }
+    });
+  });
+
+  renderGames();
+  renderHeatmap();
+  switchTab('overview');
+});
+</script>
+</body>
+</html>
